@@ -16,23 +16,29 @@ Este documento descreve o comportamento atual do site e as regras que o backend 
 
 As roles do Identity estão habilitadas no `Program.cs`, mas não há seed, atribuição nem `[Authorize(Roles=...)]`.
 
-### Proposto
+### Decidido (a implementar)
 
 | Ator | Pode |
 |---|---|
 | Visitante | Conteúdo público |
-| Membro | Conteúdo público + aniversariantes, se autorizado |
-| AdmDepartamento | Gerenciar eventos do próprio departamento |
-| AdmTI | Gerenciar tudo, usuários, departamentos e permissões |
+| Sem role (registro público) | Conteúdo público; não vê aniversariantes e não cria eventos |
+| Membro | Conteúdo público + aniversariantes |
+| AdmDepartamento | Gerenciar eventos do próprio departamento e alterar datas dos horários fixos |
+| GestorEventos | Criar, editar e remover qualquer evento; não gerencia usuários ou permissões |
+| AdmTI | Gerenciar tudo: eventos, horários, usuários, papéis, permissões e departamentos |
 | Sistema | Feriados, versículo do dia, rotinas |
 
-Regras propostas:
+Regras decididas:
 
-- `AdmTI` é o único que cria/edita departamentos e atribui `AdmDepartamento`.
-- `AdmDepartamento` só enxerga e altera eventos do seu departamento.
-- Publicar um evento pode exigir aprovação de `AdmTI`; decidir antes de implementar.
-- Membro não deve criar evento por padrão.
-- O cadastro público deve ser revisto: hoje qualquer pessoa cria conta.
+- O cadastro público continua aberto; ao se registrar, o usuário fica sem role.
+- O usuário sem role não vê aniversariantes e não cria eventos.
+- `Membro` é atribuído por `AdmTI` ou `GestorEventos`; é o mínimo para ver aniversariantes.
+- `GestorEventos` é o acesso de confiança abaixo do `AdmTI`, pensado para o pastor ou responsável geral; pode tudo em eventos, mas não em usuários/permissões.
+- `AdmDepartamento` só mexe em eventos do próprio departamento.
+- `AdmTI` é o único que gerencia permissões, papéis, departamentos e a atribuição de `AdmDepartamento`.
+- Na primeira versão não haverá aprovação obrigatória para publicar evento.
+- Horários fixos serão tabela; `AdmDepartamento` ou acima poderá alterar a data pela interface e persistir no banco.
+- Departamentos iniciais: Homens, Mulheres e Jovens; novos departamentos são criados por `AdmTI`.
 
 ## 2. Evento
 
@@ -199,7 +205,7 @@ Entregas:
 - Entidade `Departamento` com `Id`, `Nome`, `Slug`, `Cor`, `Ativo`.
 - Seed inicial: Homens, Mulheres, Jovens.
 - Migração de `Evento.Departamento` (string) para `DepartamentoId`.
-- Roles `AdmTI`, `AdmDepartamento` e `Membro`.
+- Roles `AdmTI`, `GestorEventos`, `AdmDepartamento` e `Membro`.
 - Seed de usuário/admin inicial.
 - Policies de autorização.
 - Tela administrativa mínima de departamentos e usuários.
@@ -209,8 +215,9 @@ Critérios de aceite:
 - Nenhum evento usa string de departamento.
 - Cores e nomes da legenda vêm do banco.
 - `AdmDepartamento` não consegue alterar evento de outro departamento.
+- `GestorEventos` altera qualquer evento, mas não usuários ou permissões.
 - `AdmTI` consegue tudo.
-- Teste de autorização cobre os três perfis.
+- Teste de autorização cobre os quatro perfis.
 
 ### Fase 2 - Gestão de eventos
 
@@ -242,6 +249,7 @@ Critérios de aceite:
 
 - Não existe duplicação entre texto da home e eventos recorrentes.
 - Alterar um horário reflete na home e no calendário.
+- `AdmDepartamento` ou acima consegue alterar a data e persistir no banco.
 
 ### Fase 4 - Qualidade e segurança
 
@@ -261,17 +269,24 @@ Entregas:
 - Consentimento de uso de imagem.
 - Deploy com HTTPS, backup automatizado e monitoramento.
 
-## 8. Decisões pendentes
+## 8. Decisões fechadas
 
-Responder antes de iniciar a Fase 1:
+1. Departamentos iniciais: Homens, Mulheres e Jovens. Novos departamentos entram pelo `AdmTI`.
+2. Criação de evento: `AdmTI` e `GestorEventos` em qualquer departamento; `AdmDepartamento` somente no próprio.
+3. Publicação: sem aprovação obrigatória na primeira versão.
+4. Cadastro: público e aberto; usuário novo fica sem role; `Membro` é atribuído por admin.
+5. Aniversariantes: visíveis apenas para `Membro` ou acima.
+6. Horários fixos: tabela própria; `AdmDepartamento` ou acima altera a data pela interface e persiste.
+7. Texto bíblico: manter Bíblia Livre com crédito.
 
-1. Quais departamentos existem além de Homens, Mulheres e Jovens? (Infantil, Adolescentes, Louvor, Missões, Diaconia...)
-2. Quem cria evento: `AdmTI` e `AdmDepartamento`, ou só `AdmTI`?
-3. Evento de departamento precisa de aprovação de `AdmTI` para publicar?
-4. O cadastro público continua aberto ou vira convite/aprovação?
-5. Horários fixos viram tabela ou continuam estáticos por enquanto?
-6. Cancelar uma ocorrência específica é necessário desde já?
-7. Aniversariantes são públicos, só membros ou só admin?
+## 8.1 Pendências menores e backlog
+
+- Aprovação de evento por `AdmTI` pode ser adicionada depois, se o volume de departamentos justificar.
+- Cancelamento de uma ocorrência específica da série fica para a Fase 2.
+- Widget/lembrete de eventos ou versículo na tela inicial (PWA, push ou WhatsApp) fica para uma fase de notificações.
+- Auto-registro de aniversário pelo próprio membro, vinculado à conta, fica para a fase de perfil.
+- Notificações de aniversário e de eventos dependem de consentimento e de um canal definido.
+- Fotos de pessoas exigem consentimento; a foto da família pastoral e as fotos de culto devem seguir essa regra.
 
 ## 9. Definition of done para blocos de backend
 
