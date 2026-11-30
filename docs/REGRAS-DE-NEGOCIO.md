@@ -6,17 +6,22 @@ Este documento descreve o comportamento atual do site e as regras que o backend 
 
 ## 1. Atores e permissões
 
-### Hoje
+### Implementado nesta fase
 
 | Ator | Pode |
 |---|---|
 | Visitante | Home, calendário, próximos eventos, versículo, login/registro |
-| Qualquer conta autenticada | Tudo do visitante, aniversariantes e criar eventos |
-| Admin | Não existe role efetiva; é igual ao autenticado |
+| Sem role (registro público) | Conteúdo público; não vê aniversariantes e não cria eventos |
+| Membro | Conteúdo público + aniversariantes |
+| AdmDepartamento | Criar eventos do próprio departamento; ver aniversariantes |
+| GestorEventos | Criar eventos em qualquer departamento; ver aniversariantes; ainda sem editar/remover |
+| AdmTI | Tudo acima + `/Admin` para atribuir papéis e departamentos |
 
-As roles do Identity estão habilitadas no `Program.cs`, mas não há seed, atribuição nem `[Authorize(Roles=...)]`.
+As roles `AdmTI`, `GestorEventos`, `AdmDepartamento` e `Membro` são criadas no startup. As políticas `PoliticaAdmTI`, `PoliticaGerirEventos` e `PoliticaMembros` estão aplicadas. O cadastro público continua aberto e o novo usuário nasce sem role.
 
-### Decidido (a implementar)
+Ainda faltam: edição e remoção de eventos, CRUD de departamentos pela interface e a tabela de horários fixos.
+
+### Alvo decidido
 
 | Ator | Pode |
 |---|---|

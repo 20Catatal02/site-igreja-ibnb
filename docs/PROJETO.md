@@ -99,12 +99,14 @@ O seed de versículos roda na inicialização, mas apenas se a tabela estiver va
 
 | Entidade | Função | Observações |
 |---|---|---|
-| `Evento` | Cultos, eventos e programações | Recorrência em campos próprios; `Departamento` é texto livre; soft delete |
+| `Evento` | Cultos, eventos e programações | Recorrência em campos próprios; `Departamento` ainda é texto livre; soft delete |
 | `Aniversariante` | Nomes e datas de nascimento | Soft delete |
+| `Departamento` | Homens, Mulheres e Jovens | Nome, slug, cor e status; vínculo com usuários |
+| `ApplicationUser` | Usuário do Identity | Herda de `IdentityUser` e guarda `DepartamentoId` |
 | `Versiculo` | 365 textos bíblicos | `Referencia` + `Traducao` únicos; `UltimaExibicao` |
 | `VersiculoDoDia` | Registro diário do versículo | Chave primária é a data; FK restritiva para `Versiculo` |
 | `Imagem` | Estrutura prevista para imagens | Ainda não está no `AppDbContext` nem tem upload/uso real |
-| Identity | Usuários e roles | `IdentityUser`; roles adicionadas ao Identity, sem uso efetivo |
+| Identity | Usuários e roles | Roles `AdmTI`, `GestorEventos`, `AdmDepartamento` e `Membro` |
 
 ### Migrations
 
@@ -116,7 +118,8 @@ As migrations estão em `Migrations/` e incluem:
 - Identity;
 - soft delete;
 - versículos do dia;
-- campo `Departamento` em eventos.
+- campo `Departamento` em eventos;
+- tabela de departamentos e vínculo `AspNetUsers.DepartamentoId`.
 
 Sempre crie uma migration depois de alterar entidade/configuração e aplique com `dotnet ef database update`.
 
@@ -149,6 +152,14 @@ Consulta a BrasilAPI para obter feriados nacionais. É o único serviço com cha
 
 Carrega `Data/versiculos_seed.json` se `Versiculos` estiver vazia. O seed atual usa Bíblia Livre (BLIVRE).
 
+### DepartamentoSeeder
+
+Garante os três departamentos iniciais (`Homens`, `Mulheres`, `Jovens`) com suas cores. Pode ser ampliado pelo cadastro administrativo em fase futura.
+
+### IdentidadeSeeder
+
+Cria as roles `AdmTI`, `GestorEventos`, `AdmDepartamento` e `Membro`. Se `SeedAdmin:Email` e `SeedAdmin:Password` estiverem configurados, cria o primeiro `AdmTI`. Sem essa configuração, nenhum admin é criado.
+
 ## 7. Funcionalidades atuais
 
 ### Home
@@ -167,7 +178,7 @@ Carrega `Data/versiculos_seed.json` se `Versiculos` estiver vazia. O seed atual 
 - Cores por categoria e departamento.
 - Modal do dia com detalhes.
 - Feriados via BrasilAPI.
-- Aniversariantes só para usuários autenticados.
+- Aniversariantes só para `Membro` ou superior.
 
 ### Próximos eventos (`/Eventos`)
 
@@ -177,22 +188,25 @@ Carrega `Data/versiculos_seed.json` se `Versiculos` estiver vazia. O seed atual 
 - Ordem cronológica.
 - Linha do tempo com gradiente pelas cores dos cards.
 - CTA final para o calendário.
-- Botão "Novo Evento" apenas para autenticados.
+- "Novo Evento" apenas para `AdmTI`, `GestorEventos` e `AdmDepartamento`.
 - A criação existe, mas não há edição, exclusão ou cancelamento.
+- `AdmDepartamento` só cria evento no próprio departamento.
 
 ### Aniversariantes
 
-- CRUD em `/Aniversariantes` protegido por `[Authorize]`.
+- CRUD em `/Aniversariantes` protegido pela política `PoliticaMembros`.
 - Soft delete.
-- No calendário, aniversariantes aparecem apenas para autenticados.
+- No calendário, aniversariantes aparecem apenas para `Membro` ou superior.
 
-### Autenticação
+### Autenticação e administração
 
-- Identity com registro aberto.
+- Identity com registro aberto; usuário novo nasce sem role.
 - Sem confirmação de e-mail.
 - Senha não exige caractere não alfanumérico.
-- Roles habilitadas no pipeline, mas sem seed, atribuição ou políticas.
-- `[Authorize]` hoje significa "qualquer conta autenticada".
+- Roles e políticas ativas.
+- `/Admin` restrito a `AdmTI`: lista usuários, atribui papel e departamento.
+- `SeedAdmin:Email` e `SeedAdmin:Password` criam o primeiro `AdmTI`.
+- Ainda não existe CRUD de departamentos pela interface nem exclusão de usuários.
 
 ## 8. Operação e backup
 
@@ -209,22 +223,24 @@ Backups já gerados em `C:\Projeto\backups`:
 
 - `IBNB-01-antes-do-redesign-visual-...`: antes do redesign da home/calendário.
 - `IBNB-02-depois-do-redesign-home-calendario-eventos-...`: depois da home, calendário e `/Eventos`.
+- `IBNB-03-antes-do-backend-...`: antes do início da fase de departamentos e permissões.
 
 ## 9. Dívidas técnicas e riscos
 
 - Sem testes automatizados.
-- `Evento.Departamento` é string livre; não há tabela de departamentos.
-- Roles não são aplicadas; qualquer conta autenticada cria evento e gerencia aniversariantes.
-- Não existe edição, exclusão, cancelamento ou exceção de recorrência.
-- `Create` de evento não valida conflitos, duplicidade, fuso ou regras de departamento.
-- A criação de evento não oferece `Departamento` na tela.
-- Horários fixos estão duplicados: texto na home e eventos recorrentes no banco.
+- `Evento.Departamento` ainda é string livre; a próxima migration deve trocar por FK.
+- Edição, exclusão, cancelamento e exceção de recorrência ainda não existem.
+- `GestorEventos` já cria em qualquer departamento, mas ainda não edita/remove.
+- Horários fixos continuam estáticos na home; a tabela e a edição pela interface são a próxima fase.
+- Não há CRUD de departamentos nem exclusão de usuários pela interface.
+- A criação de evento não valida conflitos, duplicidade, fuso ou aprovação.
 - `Imagem`/`ImagemService` estão previstos, mas não integrados.
 - Não há paginação, busca ou filtros na vitrine.
 - Não há rate limit, política de senha forte ou confirmação de e-mail.
 - Não há CI/CD, health check ou monitoramento.
 - A tradução bíblica tem licença/crédito; manter o link do rodapé.
 - Eventos de teste (`Culto dos Homens`, `Culto das Mulheres`, `Culto dos Jovens`) estão no banco e devem ser removidos ou inativados quando não forem mais úteis.
+- O usuário de teste `membro.teste@ibnb.local` é local e não deve ir para produção.
 
 ## 10. Convenções
 

@@ -1,0 +1,144 @@
+@model IBNB.ViewModels.AdminIndexViewModel
+
+@{
+    ViewData["Title"] = "Administração";
+}
+
+<div class="container my-4">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <p class="home-rotulo mb-2">Administração</p>
+            <h1 class="text-white fw-bold mb-2">Usuários e permissões</h1>
+            <p class="text-white-50 mb-0">O AdmTI distribui os papéis e vincula cada pessoa ao seu departamento.</p>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-light btn-sm">Voltar ao site</a>
+    </div>
+
+    @if (TempData["Erro"] is not null)
+    {
+        <div class="alert alert-danger">@TempData["Erro"]</div>
+    }
+    @if (TempData["Ok"] is not null)
+    {
+        <div class="alert alert-success">@TempData["Ok"]</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card bg-dark border-secondary h-100">
+                <div class="card-body">
+                    <h2 class="h5 text-white mb-2">Usuários cadastrados</h2>
+                    <p class="text-white-50 small mb-3">
+                        Usuário sem papel vê apenas o conteúdo público e não acessa aniversariantes.
+                    </p>
+
+                    @if (!Model.Usuarios.Any())
+                    {
+                        <p class="text-white-50 mb-0">Nenhum usuário cadastrado.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-dark table-borderless align-middle mb-0">
+                                <thead>
+                                    <tr class="text-white-50 small text-uppercase">
+                                        <th>E-mail</th>
+                                        <th>Permissão</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var usuario in Model.Usuarios)
+                                    {
+                                        <tr>
+                                            <td style="min-width: 210px;">
+                                                <div class="text-white">@usuario.Email</div>
+                                                <div class="small text-white-50">
+                                                    @if (usuario.PapeisAtuais.Any())
+                                                    {
+                                                        @string.Join(", ", usuario.PapeisAtuais)
+                                                    }
+                                                    else
+                                                    {
+                                                        @:Sem papel
+                                                    }
+                                                    @if (!string.IsNullOrWhiteSpace(usuario.DepartamentoNome))
+                                                    {
+                                                        @: · @usuario.DepartamentoNome
+                                                    }
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <form asp-action="SalvarUsuario" method="post" class="d-flex flex-wrap gap-2">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@usuario.Id" />
+                                                    <select name="papel" class="form-select form-select-sm" style="min-width: 150px;">
+                                                        <option value="">Sem papel</option>
+                                                        @foreach (var papel in Model.Papeis)
+                                                        {
+                                                            if (usuario.Papel == papel)
+                                                            {
+                                                                <option value="@papel" selected>@papel</option>
+                                                            }
+                                                            else
+                                                            {
+                                                                <option value="@papel">@papel</option>
+                                                            }
+                                                        }
+                                                    </select>
+                                                    <select name="departamentoId" class="form-select form-select-sm" style="min-width: 140px;">
+                                                        <option value="">Sem departamento</option>
+                                                        @foreach (var departamento in Model.Departamentos)
+                                                        {
+                                                            if (usuario.DepartamentoId == departamento.Id)
+                                                            {
+                                                                <option value="@departamento.Id" selected>@departamento.Nome</option>
+                                                            }
+                                                            else
+                                                            {
+                                                                <option value="@departamento.Id">@departamento.Nome</option>
+                                                            }
+                                                        }
+                                                    </select>
+                                                    <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card bg-dark border-secondary h-100">
+                <div class="card-body">
+                    <h2 class="h6 text-uppercase text-white-50 fw-bold mb-3">Papéis</h2>
+                    <dl class="small text-white-50 mb-4">
+                        <dt class="text-white">AdmTI</dt>
+                        <dd class="mb-3">Acesso total: usuários, permissões, departamentos, eventos e horários.</dd>
+                        <dt class="text-white">GestorEventos</dt>
+                        <dd class="mb-3">Cria, edita e remove qualquer evento; não gerencia usuários ou permissões.</dd>
+                        <dt class="text-white">AdmDepartamento</dt>
+                        <dd class="mb-3">Gerencia os eventos do próprio departamento e as datas dos horários fixos.</dd>
+                        <dt class="text-white">Membro</dt>
+                        <dd class="mb-0">Vê aniversariantes; não cria eventos por padrão.</dd>
+                    </dl>
+
+                    <h2 class="h6 text-uppercase text-white-50 fw-bold mb-3">Departamentos</h2>
+                    <ul class="list-unstyled small mb-0">
+                        @foreach (var departamento in Model.Departamentos)
+                        {
+                            <li class="d-flex align-items-center gap-2 mb-2 text-white-50">
+                                <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:@departamento.Cor;"></span>
+                                @departamento.Nome
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

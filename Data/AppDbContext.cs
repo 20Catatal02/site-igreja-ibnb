@@ -7,12 +7,13 @@ using System.Threading.Tasks;
 
 namespace IBNB.Data
 {
-    public class AppDbContext : IdentityDbContext
+    public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
         public DbSet<Evento> Eventos { get; set; } = null!;
         public DbSet<Aniversariante> Aniversariantes { get; set; } = null!;
+        public DbSet<Departamento> Departamentos { get; set; } = null!;
         public DbSet<Versiculo> Versiculos { get; set; } = null!;
         public DbSet<VersiculoDoDia> VersiculosDoDia { get; set; } = null!;
 
@@ -24,6 +25,22 @@ namespace IBNB.Data
             builder.Entity<Evento>().HasQueryFilter(e => e.IsAtivo);
             builder.Entity<Evento>().Property(e => e.Departamento).HasMaxLength(60);
             builder.Entity<Aniversariante>().HasQueryFilter(a => a.IsAtivo);
+
+            builder.Entity<Departamento>(entity =>
+            {
+                entity.Property(d => d.Nome).HasMaxLength(80).IsRequired();
+                entity.Property(d => d.Slug).HasMaxLength(80).IsRequired();
+                entity.Property(d => d.Cor).HasMaxLength(20).IsRequired();
+                entity.HasIndex(d => d.Slug).IsUnique();
+            });
+
+            builder.Entity<ApplicationUser>(entity =>
+            {
+                entity.HasOne(u => u.Departamento)
+                    .WithMany(d => d.Usuarios)
+                    .HasForeignKey(u => u.DepartamentoId)
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
 
             builder.Entity<Versiculo>(entity =>
             {

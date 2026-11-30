@@ -60,9 +60,9 @@ Na primeira execução, o seed de 365 versículos é carregado a partir de `Data
 
 ## Estado atual
 
-Funciona: home, versículo do dia, calendário mensal, feriados, próximos eventos, aniversariantes autenticados e login/registro.
+Funciona: home, versículo do dia, calendário mensal, feriados, próximos eventos, aniversariantes por papel, departamentos, login/registro e administração de papéis.
 
-Pendente: edição/exclusão de eventos, departamentos como entidade, roles efetivas, cadastro de horários fixos, upload de imagens, testes automatizados e implantação.
+Pendente: edição/exclusão de eventos, CRUD de departamentos, horários fixos como tabela, upload de imagens, testes automatizados e implantação.
 
 ## Créditos
 

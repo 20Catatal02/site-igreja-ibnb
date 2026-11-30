@@ -4,7 +4,8 @@ using IBNB.Data;
 using IBNB.Models;
 using IBNB.Services;
 using IBNB.ViewModels;
-using Microsoft.AspNetCore.Authorization; 
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 
 namespace IBNB.Controllers
 {
@@ -13,11 +14,16 @@ namespace IBNB.Controllers
     {
         private readonly AppDbContext _context;
         private readonly FeriadoService _feriadoService;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public EventosController(AppDbContext context, FeriadoService feriadoService)
+        public EventosController(
+            AppDbContext context,
+            FeriadoService feriadoService,
+            UserManager<ApplicationUser> userManager)
         {
             _context = context;
             _feriadoService = feriadoService;
+            _userManager = userManager;
         }
 
         // GET: Eventos
@@ -101,7 +107,9 @@ namespace IBNB.Controllers
                 Tipos = selecionados,
                 Hoje = DateTime.Now,
                 NomeMes = hoje.ToString("MMMM 'de' yyyy", culture),
-                PodeCriarEvento = User?.Identity?.IsAuthenticated ?? false,
+                PodeCriarEvento = User.IsInRole(Papeis.AdmTI)
+                    || User.IsInRole(Papeis.GestorEventos)
+                    || User.IsInRole(Papeis.AdmDepartamento),
                 TemFeriado = temFeriado
             };
 
@@ -212,19 +220,68 @@ namespace IBNB.Controllers
             };
         }
 
-        [Authorize]
+        [Authorize(Policy = Politicas.GerirEventos)]
         // GET: Eventos/Create
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            return View(new EventoViewModel());
+            var departamentos = await _context.Departamentos
+                .Where(d => d.Ativo)
+                .OrderBy(d => d.Nome)
+                .ToListAsync();
+
+            var model = new EventoViewModel();
+            var podeEscolher = PodeEscolherDepartamento();
+
+            if (!podeEscolher)
+            {
+                var usuario = await _userManager.GetUserAsync(User);
+                model.Departamento = departamentos
+                    .FirstOrDefault(d => d.Id == usuario?.DepartamentoId)?.Nome ?? string.Empty;
+            }
+
+            ViewBag.Departamentos = departamentos;
+            ViewBag.PodeEscolherDepartamento = podeEscolher;
+            return View(model);
         }
 
-        [Authorize]
+        [Authorize(Policy = Politicas.GerirEventos)]
         // POST: Eventos/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(EventoViewModel model)
         {
+            var departamentos = await _context.Departamentos
+                .Where(d => d.Ativo)
+                .OrderBy(d => d.Nome)
+                .ToListAsync();
+
+            var podeEscolher = PodeEscolherDepartamento();
+
+            if (podeEscolher)
+            {
+                if (string.IsNullOrWhiteSpace(model.Departamento)
+                    || !departamentos.Any(d => d.Nome == model.Departamento))
+                {
+                    ModelState.AddModelError(nameof(model.Departamento), "Selecione um departamento válido.");
+                }
+            }
+            else
+            {
+                var usuario = await _userManager.GetUserAsync(User);
+                var departamento = departamentos
+                    .FirstOrDefault(d => d.Id == usuario?.DepartamentoId);
+
+                if (departamento is null)
+                {
+                    ModelState.AddModelError(nameof(model.Departamento),
+                        "Seu usuário não está vinculado a um departamento.");
+                }
+                else
+                {
+                    model.Departamento = departamento.Nome;
+                }
+            }
+
             if (ModelState.IsValid)
             {
                 var evento = new Evento
@@ -233,6 +290,7 @@ namespace IBNB.Controllers
                     Descricao = model.Descricao,
                     DataHora = model.DataHora,
                     Local = model.Local,
+                    Departamento = model.Departamento,
                     IsRecorrente = model.IsRecorrente,
                     TipoRecorrencia = model.IsRecorrente ? (model.TipoRecorrencia ?? "Nunca") : "Nunca",
                     FrequenciaPersonalizada = model.FrequenciaPersonalizada,
@@ -245,14 +303,23 @@ namespace IBNB.Controllers
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
             }
+
+            ViewBag.Departamentos = departamentos;
+            ViewBag.PodeEscolherDepartamento = podeEscolher;
             return View(model);
         }
+
+        private bool PodeEscolherDepartamento()
+            => User.IsInRole(Papeis.AdmTI) || User.IsInRole(Papeis.GestorEventos);
 
         // GET: Eventos/Calendario (CalendÃ¡rio pÃºblico - sem login)
         public async Task<IActionResult> Calendario(int? mes, int? ano)
         {
             var hoje = DateTime.Today;
-            var usuarioLogado = User?.Identity?.IsAuthenticated ?? false;
+            var usuarioLogado = User.IsInRole(Papeis.Membro)
+                || User.IsInRole(Papeis.AdmDepartamento)
+                || User.IsInRole(Papeis.GestorEventos)
+                || User.IsInRole(Papeis.AdmTI);
 
             var mesAtual = mes is >= 1 and <= 12 ? mes.Value : hoje.Month;
             var anoAtual = ano is >= 2000 and <= 2100 ? ano.Value : hoje.Year;

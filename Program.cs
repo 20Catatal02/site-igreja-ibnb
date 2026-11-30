@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using IBNB.Data; 
+using IBNB.Models;
 using IBNB.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Globalization;
@@ -27,12 +29,19 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 // Configuração do Identity (Autenticação)
-builder.Services.AddDefaultIdentity<IdentityUser>(options => {
+builder.Services.AddDefaultIdentity<ApplicationUser>(options => {
     options.SignIn.RequireConfirmedAccount = false; 
     options.Password.RequireNonAlphanumeric = false; 
 })
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<AppDbContext>();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(Politicas.AdmTI, policy => policy.RequireRole(Papeis.AdmTI));
+    options.AddPolicy(Politicas.GerirEventos, policy => policy.RequireRole(Papeis.GestoresDeEventos));
+    options.AddPolicy(Politicas.Membros, policy => policy.RequireRole(Papeis.ComAcessoAMembros));
+});
 
 // Serviços MVC e Razor Pages
 builder.Services.AddControllersWithViews();
@@ -43,6 +52,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddScoped<VersiculoDoDiaService>();
 builder.Services.AddScoped<VersiculosSeeder>();
+builder.Services.AddScoped<DepartamentoSeeder>();
+builder.Services.AddScoped<IdentidadeSeeder>();
 
 // Somente o serviço de feriados usa rede (BrasilAPI, opt-in).
 builder.Services.AddHttpClient<IBNB.Services.FeriadoService>();
@@ -77,11 +88,13 @@ using (var scope = app.Services.CreateScope())
 {
     try
     {
+        await scope.ServiceProvider.GetRequiredService<DepartamentoSeeder>().SeedAsync();
+        await scope.ServiceProvider.GetRequiredService<IdentidadeSeeder>().SeedAsync();
         await scope.ServiceProvider.GetRequiredService<VersiculosSeeder>().SeedAsync();
     }
     catch (Exception ex)
     {
-        app.Logger.LogError(ex, "Falha ao carregar o seed de versículos.");
+        app.Logger.LogError(ex, "Falha ao carregar os seeds iniciais.");
     }
 }
 

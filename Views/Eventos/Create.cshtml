@@ -1,7 +1,9 @@
-@model IBNB.Models.Evento
+@model IBNB.ViewModels.EventoViewModel
 
 @{
     ViewData["Title"] = "Cadastrar Evento";
+    var departamentos = ViewBag.Departamentos as List<IBNB.Models.Departamento> ?? new();
+    var podeEscolherDepartamento = ViewBag.PodeEscolherDepartamento as bool? ?? false;
 }
 
 <div class="container my-4 col-md-6">
@@ -27,6 +29,25 @@
             <div class="mb-3">
                 <label asp-for="Local" class="form-label fw-bold">Local</label>
                 <input asp-for="Local" class="form-control" placeholder="Ex: Templo" />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Departamento" class="form-label fw-bold">Departamento</label>
+                @if (podeEscolherDepartamento)
+                {
+                    <select asp-for="Departamento" class="form-select">
+                        <option value="">Selecione...</option>
+                        @foreach (var departamento in departamentos)
+                        {
+                            <option value="@departamento.Nome">@departamento.Nome</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <input asp-for="Departamento" class="form-control" readonly />
+                }
+                <span asp-validation-for="Departamento" class="text-danger"></span>
             </div>
 
             <hr class="my-4" />

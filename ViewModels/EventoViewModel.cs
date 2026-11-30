@@ -25,6 +25,10 @@ namespace IBNB.ViewModels
         [StringLength(200)]
         public string Local { get; set; } = string.Empty;
 
+        [Display(Name = "Departamento")]
+        [StringLength(60)]
+        public string? Departamento { get; set; }
+
         [Display(Name = "Este evento é recorrente?")]
         public bool IsRecorrente { get; set; }
 

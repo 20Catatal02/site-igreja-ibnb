@@ -7,7 +7,7 @@ using IBNB.ViewModels;
 
 namespace IBNB.Controllers
 {
-    [Authorize]
+    [Authorize(Policy = Politicas.Membros)]
     public class AniversariantesController : Controller
     {
         private readonly AppDbContext _context;
