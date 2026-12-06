@@ -105,7 +105,7 @@ Pendências abertas que nasceram nesta rodada:
   8 caracteres. Quem já tem senha fraca continua entrando. Decisão pendente: forçar troca no
   próximo login (exige campo e migration) ou auditoria única no banco.
 - P-08b: ~~`Register.cshtml` ainda exibe mensagens em inglês~~. **FECHADO em 05/12/2026.**
-- ~~P-10b: nenhum administrador existe operacionalmente~~. **FECHADO**: `contato.carlosramos02@gmail.com`
+- ~~P-10b: nenhum administrador existe operacionalmente~~. **FECHADO**: `a conta AdmTI criada pelo usuario`
   foi criado como `AdmTI` pelo comando `--criar-admin`.
 
 Pendências novas identificadas na rodada do cadastro (registradas pela S em
