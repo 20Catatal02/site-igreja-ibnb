@@ -1,0 +1,46 @@
+@model IList<IBNB.Models.Departamento>
+
+@{
+    ViewData["Title"] = "Meus departamentos";
+}
+
+<div class="container my-4 col-md-6">
+    <div class="card shadow border-0 p-4">
+        <h2 class="mb-3 text-center text-primary">Meus departamentos</h2>
+        <p class="text-muted">
+            Departamentos em que você tem a marca "Administra". Só esses aparecem para você:
+            os demais são administrados por outras pessoas.
+        </p>
+
+        @if (TempData["Erro"] is not null)
+        {
+            <div class="alert alert-danger">@TempData["Erro"]</div>
+        }
+        @if (TempData["Ok"] is not null)
+        {
+            <div class="alert alert-success">@TempData["Ok"]</div>
+        }
+
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted mb-0">Você não administra nenhum departamento.</p>
+        }
+        else
+        {
+            <ul class="list-group list-group-flush">
+                @foreach (var departamento in Model)
+                {
+                    <li class="list-group-item d-flex align-items-center gap-2">
+                        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:@departamento.Cor;"></span>
+                        <span class="fw-bold">@departamento.Nome</span>
+                        <a asp-action="Membros" asp-route-id="@departamento.Id" class="btn btn-primary btn-sm ms-auto">Membros</a>
+                    </li>
+                }
+            </ul>
+        }
+
+        <div class="mt-4">
+            <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">Voltar ao site</a>
+        </div>
+    </div>
+</div>

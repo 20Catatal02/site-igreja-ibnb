@@ -1,0 +1,154 @@
+@model IBNB.ViewModels.DepartamentoMembrosViewModel
+
+@{
+    ViewData["Title"] = $"Membros de {Model.Nome}";
+}
+
+@* Tela do administrador de UM departamento. Visual segue o padrao das outras
+   telas (Bootstrap, card, alertas de TempData). Nao ha busca nem lista de
+   usuarios do sistema aqui: so as pessoas deste departamento. *@
+
+<div class="container my-4">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <p class="text-uppercase text-muted small mb-1">Departamento</p>
+            <h1 class="fw-bold mb-0">
+                <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background-color:@Model.Cor;"></span>
+                @Model.Nome
+            </h1>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Meus departamentos</a>
+    </div>
+
+    @if (TempData["Erro"] is not null)
+    {
+        <div class="alert alert-danger">@TempData["Erro"]</div>
+    }
+    @if (TempData["Ok"] is not null)
+    {
+        <div class="alert alert-success">@TempData["Ok"]</div>
+    }
+
+    @if (Model.Exclusivo)
+    {
+        <div class="alert alert-warning">
+            @Model.Nome é um departamento exclusivo: quem participa dele não pode participar de
+            @(Model.OutroExclusivo ?? "outro departamento exclusivo") ao mesmo tempo.
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card shadow border-0">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Pessoas neste departamento (@Model.Membros.Count)</h2>
+
+                    @if (Model.Membros.Count == 0)
+                    {
+                        <p class="text-muted mb-0">Ninguém participa deste departamento ainda.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead>
+                                    <tr class="text-muted small text-uppercase">
+                                        <th>Pessoa</th>
+                                        <th>Papel no departamento</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var membro in Model.Membros)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div>@membro.Exibicao</div>
+                                            </td>
+                                            <td>
+                                                @if (membro.EhAdministrador)
+                                                {
+                                                    <span class="badge bg-primary">Adm</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">Membro</span>
+                                                }
+                                            </td>
+                                            <td class="text-end">
+                                                <form asp-action="RemoverMembro" method="post" class="d-flex flex-wrap justify-content-end gap-2">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="departamentoId" value="@Model.DepartamentoId" />
+                                                    <input type="hidden" name="id" value="@membro.Id" />
+                                                    @if (membro.EhAdministrador)
+                                                    {
+                                                        <button type="submit" name="apenasAdministracao" value="true" class="btn btn-outline-secondary btn-sm">
+                                                            Retirar administração
+                                                        </button>
+                                                    }
+                                                    <button type="submit" name="apenasAdministracao" value="false" class="btn btn-outline-danger btn-sm">
+                                                        Remover do departamento
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow border-0">
+                <div class="card-body">
+                    <h2 class="h5 mb-2">Adicionar pessoa</h2>
+                    <p class="text-muted small mb-3">
+                        A pessoa precisa já ter conta no site. Aqui você só a coloca neste
+                        departamento: papéis e usuários do sistema são do AdmTI.
+                    </p>
+
+                    <form asp-action="AdicionarMembro" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="departamentoId" value="@Model.DepartamentoId" />
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">E-mail da pessoa</label>
+                            <input type="email" id="email" name="email" class="form-control" required
+                                   placeholder="nome@exemplo.com" autocomplete="off" />
+                        </div>
+
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="administrador" name="administrador" value="true" />
+                            <label class="form-check-label" for="administrador">
+                                Tornar administrador deste departamento
+                            </label>
+                            <div class="form-text">
+                                A marca permite cadastrar eventos deste departamento e gerenciar
+                                os membros dele. Quem tem a marca daqui não pode dar a marca a si mesmo.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">Adicionar</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card shadow border-0 mt-4">
+                <div class="card-body">
+                    <h2 class="h6 text-uppercase text-muted fw-bold mb-2">O que você pode fazer aqui</h2>
+                    <ul class="small mb-0">
+                        <li>adicionar e remover pessoas deste departamento;</li>
+                        <li>dar ou retirar a marca de administração dele;</li>
+                        <li>cadastrar eventos deste departamento, com data e hora.</li>
+                    </ul>
+                    <p class="small text-muted mb-0 mt-2">
+                        Outros departamentos, papéis e usuários do sistema não aparecem nesta tela.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -11,29 +11,40 @@
         <h2 class="mb-3 text-center text-primary">Novo Evento</h2>
         
         <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
             <div class="mb-3">
                 <label asp-for="Titulo" class="form-label fw-bold">Título</label>
                 <input asp-for="Titulo" class="form-control" placeholder="Ex: Culto de Celebracao" />
+                <span asp-validation-for="Titulo" class="text-danger"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Descricao" class="form-label fw-bold">Descrição</label>
                 <textarea asp-for="Descricao" class="form-control" rows="3" placeholder="Detalhes sobre a programação..."></textarea>
+                <span asp-validation-for="Descricao" class="text-danger"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="DataHora" class="form-label fw-bold">Data e Hora</label>
                 <input asp-for="DataHora" class="form-control" type="datetime-local" />
+                <span asp-validation-for="DataHora" class="text-danger"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Local" class="form-label fw-bold">Local</label>
                 <input asp-for="Local" class="form-control" placeholder="Ex: Templo" />
+                <span asp-validation-for="Local" class="text-danger"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Departamento" class="form-label fw-bold">Departamento</label>
-                @if (podeEscolherDepartamento)
+                @* AdmTI escolhe qualquer departamento; quem tem a marca
+                   "Administra" escolhe entre os que administra (pode ser mais de
+                   um); e quem administra um so recebe o campo travado com o nome
+                   dele. A lista vem pronta do controller (ViewBag.Departamentos),
+                   nunca do texto livre do evento. *@
+                @if (podeEscolherDepartamento || departamentos.Count > 1)
                 {
                     <select asp-for="Departamento" class="form-select">
                         <option value="">Selecione...</option>
@@ -55,6 +66,7 @@
 <!-- Seleção de Repetição estilo Xiaomi/HyperOS -->
             <div class="mb-3">
                 <label asp-for="TipoRecorrencia" class="form-label fw-bold">Repetir</label>
+                <input type="hidden" asp-for="IsRecorrente" id="inputIsRecorrente" value="false" />
                 <select asp-for="TipoRecorrencia" id="selectTipoRecorrencia" class="form-select">
                     <option value="Nunca">Nunca</option>
                     <option value="Diario">Diariamente</option>
@@ -64,6 +76,7 @@
                     <option value="Anual">Anualmente</option>
                     <option value="Personalizado">Personalizado...</option>
                 </select>
+                <span asp-validation-for="TipoRecorrencia" class="text-danger"></span>
             </div>
 
             <!-- Painel de Personalização -->
@@ -138,8 +151,13 @@
         const regrasAvancadasMes = document.getElementById('regrasAvancadasMes');
         const checkIndiceSemana = document.getElementById('checkIndiceSemana');
         const camposIndiceSemana = document.getElementById('camposIndiceSemana');
+        const inputIsRecorrente = document.getElementById('inputIsRecorrente');
 
         function atualizarExibicao() {
+            // "Nunca" e a unica opcao que nao representa recorrencia.
+            // O input oculto leva essa decisao para o model IsRecorrente.
+            inputIsRecorrente.value = selectTipo.value === 'Nunca' ? 'false' : 'true';
+
             if (selectTipo.value === 'Personalizado') {
                 painelPersonalizado.style.display = 'block';
             } else {

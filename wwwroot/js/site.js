@@ -16,6 +16,45 @@
     window.addEventListener('resize', ajustar);
 })();
 
+// Olho da senha: alterna o campo entre oculto e visível.
+//
+// Por que delegado no documento: o mesmo script serve as telas de login,
+// cadastro e redefinição de senha, e o botão existe em mais de um campo por
+// tela (senha e confirmar senha). Um listener no document pega qualquer
+// [data-olho-senha] que apareça, inclusive depois de uma troca de conteúdo,
+// sem precisar inicializar campo por campo.
+//
+// O campo é localizado pelo atributo data-olho-alvo do botão, não por ordem:
+// assim trocar a posição dos campos no HTML não quebra o botão.
+//
+// Acessibilidade: o botão nasce como type="button" (não envia o formulário),
+// aria-pressed começa em "false" e o texto alterna entre "Mostrar"/"Ocultar".
+// O nome acessível completo vem do aria-label, que muda com o estado.
+(function () {
+    document.addEventListener('click', function (evento) {
+        var botao = evento.target.closest('[data-olho-senha]');
+        if (!botao) {
+            return;
+        }
+
+        var campo = document.getElementById(botao.getAttribute('data-olho-alvo'));
+        if (!campo) {
+            return;
+        }
+
+        var visivel = campo.getAttribute('type') === 'text';
+
+        // O foco NÃO muda: o botão continua focado, então quem navega por
+        // teclado pode alternar de novo com Enter sem procurar o campo.
+        campo.setAttribute('type', visivel ? 'password' : 'text');
+        botao.setAttribute('aria-pressed', visivel ? 'false' : 'true');
+        botao.setAttribute('aria-label', visivel ? 'Mostrar senha' : 'Ocultar senha');
+
+        // O botão é só ícone: o desenho do olho aberto ou riscado é trocado
+        // pelo CSS a partir do aria-pressed. Nada de texto para alternar.
+    });
+})();
+
 // Rolagem suave para os links internos da página.
 (function () {
     const links = document.querySelectorAll('a[href^="#"]');

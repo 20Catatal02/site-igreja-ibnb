@@ -32,9 +32,38 @@
                         Usuário sem papel vê apenas o conteúdo público e não acessa aniversariantes.
                     </p>
 
-                    @if (!Model.Usuarios.Any())
+                    <form asp-controller="Admin" asp-action="Index" method="get" class="mb-4" role="search">
+                        <label for="busca" class="form-label small text-white-50">Buscar pessoa por nome ou e-mail</label>
+                        <div class="input-group">
+                            <input type="search" id="busca" name="busca" value="@Model.Busca" class="form-control bg-dark text-white border-secondary"
+                                   placeholder="Nome ou e-mail" autocomplete="off" aria-describedby="busca-ajuda" />
+                            <button type="submit" class="btn btn-primary">Buscar</button>
+                            @if (!string.IsNullOrWhiteSpace(Model.Busca))
+                            {
+                                <a asp-action="Index" class="btn btn-outline-light">Limpar</a>
+                            }
+                        </div>
+                        <div id="busca-ajuda" class="form-text text-white-50">
+                            Pelo menos 2 caracteres. A lista só aparece com uma busca feita.
+                        </div>
+                    </form>
+
+                    @if (Model.MensagemDeBusca is not null)
                     {
-                        <p class="text-white-50 mb-0">Nenhum usuário cadastrado.</p>
+                        <div class="alert alert-warning">@Model.MensagemDeBusca</div>
+                    }
+
+                    @if (string.IsNullOrWhiteSpace(Model.Busca))
+                    {
+                        <p class="text-white-50 mb-0">Digite o nome ou o e-mail da pessoa para buscar.</p>
+                    }
+                    else if (!Model.BuscaValida)
+                    {
+                        <p class="text-white-50 mb-0">Nenhum usuário foi listado.</p>
+                    }
+                    else if (!Model.Usuarios.Any())
+                    {
+                        <p class="text-white-50 mb-0">Nenhum usuário encontrado para "@Model.Busca".</p>
                     }
                     else
                     {
@@ -43,34 +72,56 @@
                                 <thead>
                                     <tr class="text-white-50 small text-uppercase">
                                         <th>E-mail</th>
-                                        <th>Permissão</th>
+                                        <th>Nome completo e permissão</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach (var usuario in Model.Usuarios)
                                     {
+                                        // Ids dos departamentos marcados, um texto por campo. Cada
+                                        // departamento tem DOIS checkboxes (membro e adm), e por
+                                        // isso o envio e por campo oculto em CSV, mantido pelo script no
+                                        // fim da tela - uma lista padrao do formulario amarraria os dois
+                                        // grupos por posicao.
+                                        var membrosMarcados = string.Join(",",
+                                            usuario.Departamentos.Where(d => d.EhMembro).Select(d => d.Id));
+                                        var administradosMarcados = string.Join(",",
+                                            usuario.Departamentos.Where(d => d.EhAdministrador).Select(d => d.Id));
+
                                         <tr>
                                             <td style="min-width: 210px;">
                                                 <div class="text-white">@usuario.Email</div>
                                                 <div class="small text-white-50">
-                                                    @if (usuario.PapeisAtuais.Any())
+                                                    @if (string.IsNullOrWhiteSpace(usuario.NomeCompleto))
                                                     {
-                                                        @string.Join(", ", usuario.PapeisAtuais)
+                                                        @:Sem nome cadastrado
                                                     }
                                                     else
                                                     {
-                                                        @:Sem papel
-                                                    }
-                                                    @if (!string.IsNullOrWhiteSpace(usuario.DepartamentoNome))
-                                                    {
-                                                        @: · @usuario.DepartamentoNome
+                                                        @usuario.NomeCompleto
                                                     }
                                                 </div>
+                                                <div class="small text-white-50 mt-1">@usuario.ResumoDepartamentos</div>
                                             </td>
-                                            <td>
-                                                <form asp-action="SalvarUsuario" method="post" class="d-flex flex-wrap gap-2">
+                                            <td style="min-width: 420px;">
+                                                <form asp-action="SalvarUsuario" method="post" class="d-flex flex-wrap gap-2" data-form-usuario="@usuario.Id">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="id" value="@usuario.Id" />
+                                                    <input type="hidden" name="busca" value="@Model.Busca" />
+                                                    @* Campo no MESMO formulario da linha: o AdmTI corrige o
+                                                       nome e a permissao com um unico Salvar, sem abrir
+                                                       outra tela nem mexer no banco. Segue o padrao do
+                                                       input-group da busca (fundo escuro, borda
+                                                       secundaria). Vazio = nao alterar o nome, por isso o
+                                                       placeholder explica a regra em vez de prometer apagar. *@
+                                                    <div class="input-group input-group-sm">
+                                                        <label for="nomeCompleto-@usuario.Id" class="visually-hidden">Nome completo de @usuario.Email</label>
+                                                        <input type="text" id="nomeCompleto-@usuario.Id" name="nomeCompleto"
+                                                               value="@usuario.NomeCompleto"
+                                                               class="form-control bg-dark text-white border-secondary"
+                                                               maxlength="120" autocomplete="off"
+                                                               placeholder="Nome e sobrenome" style="min-width: 200px;" />
+                                                    </div>
                                                     <select name="papel" class="form-select form-select-sm" style="min-width: 150px;">
                                                         <option value="">Sem papel</option>
                                                         @foreach (var papel in Model.Papeis)
@@ -85,20 +136,48 @@
                                                             }
                                                         }
                                                     </select>
-                                                    <select name="departamentoId" class="form-select form-select-sm" style="min-width: 140px;">
-                                                        <option value="">Sem departamento</option>
-                                                        @foreach (var departamento in Model.Departamentos)
-                                                        {
-                                                            if (usuario.DepartamentoId == departamento.Id)
+
+                                                    @* Departamentos: bloco recolhivel por pessoa, no mesmo
+                                                       card escuro da tela. Cada departamento tem dois
+                                                       checkboxes - "membro" e "adm". O de administrar
+                                                       fica desabilitado enquanto a pessoa nao for membro,
+                                                       que e a regra 3 explicada na propria tela; e a marca de
+                                                       administrar liga a de membro sozinha. *@
+                                                    <details class="w-100">
+                                                        <summary class="small text-white-50">Departamentos</summary>
+                                                        <div class="border border-secondary rounded p-2 mt-2">
+                                                            <input type="hidden" name="departamentos" value="@membrosMarcados" class="campo-membros" />
+                                                            <input type="hidden" name="administrados" value="@administradosMarcados" class="campo-administrados" />
+                                                            @foreach (var departamento in Model.Departamentos)
                                                             {
-                                                                <option value="@departamento.Id" selected>@departamento.Nome</option>
+                                                                var marcado = usuario.Departamentos
+                                                                    .FirstOrDefault(d => d.Id == departamento.Id);
+
+                                                                <div class="d-flex flex-wrap align-items-center gap-3 mb-1">
+                                                                    <div class="form-check mb-0">
+                                                                        <input class="form-check-input caixa-membro" type="checkbox"
+                                                                               id="membro-@usuario.Id-@departamento.Id"
+                                                                               data-departamento="@departamento.Id"
+                                                                               data-exclusivo="@(departamento.Exclusivo ? "true" : "false")"
+                                                                               checked="@(marcado?.EhMembro == true)" />
+                                                                        <label class="form-check-label small text-white" for="membro-@usuario.Id-@departamento.Id">
+                                                                            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:@departamento.Cor;"></span>
+                                                                            @departamento.Nome
+                                                                        </label>
+                                                                    </div>
+                                                                    <div class="form-check mb-0">
+                                                                        <input class="form-check-input caixa-adm" type="checkbox"
+                                                                               id="administra-@usuario.Id-@departamento.Id"
+                                                                               data-departamento="@departamento.Id"
+                                                                               checked="@(marcado?.EhAdministrador == true)"
+                                                                               disabled="@(marcado?.EhMembro != true)" />
+                                                                        <label class="form-check-label small text-white-50" for="administra-@usuario.Id-@departamento.Id"> Adm</label>
+                                                                    </div>
+                                                                </div>
                                                             }
-                                                            else
-                                                            {
-                                                                <option value="@departamento.Id">@departamento.Nome</option>
-                                                            }
-                                                        }
-                                                    </select>
+                                                        </div>
+                                                    </details>
+
                                                     <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
                                                 </form>
                                             </td>
@@ -119,21 +198,31 @@
                     <dl class="small text-white-50 mb-4">
                         <dt class="text-white">AdmTI</dt>
                         <dd class="mb-3">Acesso total: usuários, permissões, departamentos, eventos e horários.</dd>
-                        <dt class="text-white">GestorEventos</dt>
-                        <dd class="mb-3">Cria, edita e remove qualquer evento; não gerencia usuários ou permissões.</dd>
-                        <dt class="text-white">AdmDepartamento</dt>
-                        <dd class="mb-3">Gerencia os eventos do próprio departamento e as datas dos horários fixos.</dd>
                         <dt class="text-white">Membro</dt>
-                        <dd class="mb-0">Vê aniversariantes; não cria eventos por padrão.</dd>
+                        <dd class="mb-3">Pessoa da igreja: vê aniversariantes e cadastra eventos nos departamentos em que tem a marca de administrador.</dd>
+                        <dt class="text-white">Visitante</dt>
+                        <dd class="mb-0">Vê apenas o conteúdo público do site. É o papel de quem se cadastra.</dd>
                     </dl>
 
                     <h2 class="h6 text-uppercase text-white-50 fw-bold mb-3">Departamentos</h2>
+                    <p class="small text-white-50 mb-2">
+                        Ser membro não dá poder nenhum. Para administrar um departamento, a pessoa precisa ser
+                        membro dele e ter a marca de administrador.
+                    </p>
+                    <p class="small text-white-50 mb-2">
+                        Homens e Mulheres são exclusivos: ninguém participa dos dois ao mesmo tempo.
+                        Os demais combinam com qualquer um.
+                    </p>
                     <ul class="list-unstyled small mb-0">
                         @foreach (var departamento in Model.Departamentos)
                         {
                             <li class="d-flex align-items-center gap-2 mb-2 text-white-50">
                                 <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:@departamento.Cor;"></span>
                                 @departamento.Nome
+                                @if (departamento.Exclusivo)
+                                {
+                                    <span class="badge bg-secondary">exclusivo</span>
+                                }
                             </li>
                         }
                     </ul>
@@ -142,3 +231,111 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Os checkboxes de departamento NAO tem name de proposito: cada departamento
+        // tem dois, e enviar os dois grupos como lista faria o ASP.NET amarrar um
+        // grupo ao outro pela posicao. Em vez disso, este script mantem dois campos
+        // ocultos por pessoa (ids separados por virgula) e os reescreve a cada
+        // clique. A validacao da regra fica no servidor: aqui so se evita marcar
+        // "Administra" em departamento do qual a pessoa nao e membro; o servidor
+        // acrescenta o vinculo de membro quando recebe a marca de administracao.
+        (function () {
+            // Aplica a regra ao estado das caixas de UM departamento e, quando
+            // pedido, reescreve os campos ocultos do formulario inteiro.
+            function ajustar(form, departamento, registrar, origem) {
+                var caixaMembro = form.querySelector('.caixa-membro[data-departamento="' + departamento + '"]');
+                var caixaAdm = form.querySelector('.caixa-adm[data-departamento="' + departamento + '"]');
+
+                if (!caixaMembro || !caixaAdm) { return; }
+
+                // ATENCAO A ORDEM. Sao duas regras opostas e a que roda primeiro
+                // decide o resultado:
+                //
+                //   ida  : adm marcado  -> membro tem de estar marcado;
+                //   volta: membro vazio -> adm tem de estar vazio.
+                //
+                // A regra de ida so pode agir quando a acao veio da caixa de ADM.
+                // Se ela rodasse sempre, desmarcar MEMBRO de quem e administrador
+                // cairia na ida (adm segue marcado, membro vazio) e a caixa de
+                // membro voltaria marcada sozinha - o usuario nao conseguia
+                // desmarcar, que foi o defeito relatado. Origem nula e o estado
+                // inicial da tela, onde a ida tambem precisa valer para consertar
+                // dado antigo gravado fora da tela.
+                var veioDoAdm = origem === 'adm' || origem === null;
+
+                if (veioDoAdm && caixaAdm.checked && !caixaMembro.checked) {
+                    caixaMembro.checked = true;
+                }
+
+                // Volta: sem pertenca nao ha administracao. A caixa de adm recolhe
+                // junto, e continua desabilitada enquanto a pessoa nao for membro.
+                if (!caixaMembro.checked) {
+                    caixaAdm.checked = false;
+                    caixaAdm.disabled = true;
+                } else {
+                    caixaAdm.disabled = false;
+                }
+
+                if (!registrar) { return; }
+
+                var membros = [];
+                var administrados = [];
+
+                form.querySelectorAll('.caixa-membro').forEach(function (caixa) {
+                    if (!caixa.checked) { return; }
+
+                    var id = caixa.getAttribute('data-departamento');
+                    membros.push(id);
+
+                    var adm = form.querySelector('.caixa-adm[data-departamento="' + id + '"]');
+                    if (adm && adm.checked) {
+                        administrados.push(id);
+                    }
+                });
+
+                form.querySelector('.campo-membros').value = membros.join(',');
+                form.querySelector('.campo-administrados').value = administrados.join(',');
+            }
+
+            // Homens e Mulheres sao exclusivos: com um marcado, o checkbox do outro
+            // fica travado na tela. Isto e so conveniencia - a recusa que vale e a
+            // do servidor, que responde com a mensagem da regra mesmo que o POST
+            // seja montado a mao.
+            function travarExclusivos(form) {
+                var marcados = form.querySelectorAll('.caixa-membro[data-exclusivo="true"]:checked');
+
+                form.querySelectorAll('.caixa-membro[data-exclusivo="true"]').forEach(function (caixa) {
+                    var ehDeOutroDepartamento = marcados.length > 0
+                        && !caixa.checked;
+
+                    caixa.disabled = ehDeOutroDepartamento;
+                    caixa.title = ehDeOutroDepartamento
+                        ? 'Homens e Mulheres são exclusivos: a pessoa não pode estar nos dois.'
+                        : '';
+                });
+            }
+
+            document.querySelectorAll('form[data-form-usuario]').forEach(function (form) {
+                form.querySelectorAll('.caixa-membro, .caixa-adm').forEach(function (caixa) {
+                    caixa.addEventListener('change', function () {
+                        ajustar(form, caixa.getAttribute('data-departamento'), true,
+                            caixa.classList.contains('caixa-adm') ? 'adm' : 'membro');
+                        travarExclusivos(form);
+                    });
+                });
+
+                // Estado inicial: os campos ocultos JA vem preenchidos pelo servidor.
+                // Aqui so se acerta o estado das caixas (a de administrar marcada liga
+                // a de membro) e o travamento de "Administra". Registrar = false para
+                // nao reescrever os campos ocultos com um estado intermediario.
+                form.querySelectorAll('.caixa-membro, .caixa-adm').forEach(function (caixa) {
+                    ajustar(form, caixa.getAttribute('data-departamento'), false, null);
+                });
+
+                travarExclusivos(form);
+            });
+        })();
+    </script>
+}

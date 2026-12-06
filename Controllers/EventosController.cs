@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using IBNB.Data;
 using IBNB.Models;
 using IBNB.Services;
+using IBNB.Servicos;
 using IBNB.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -15,39 +16,50 @@ namespace IBNB.Controllers
         private readonly AppDbContext _context;
         private readonly FeriadoService _feriadoService;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ServicoDeDepartamentos _servicoDeDepartamentos;
 
         public EventosController(
             AppDbContext context,
             FeriadoService feriadoService,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            ServicoDeDepartamentos servicoDeDepartamentos)
         {
             _context = context;
             _feriadoService = feriadoService;
             _userManager = userManager;
+            _servicoDeDepartamentos = servicoDeDepartamentos;
         }
 
         // GET: Eventos
-        // Vitrine dos PRÓXIMOS eventos (layout alternado / scrollytelling).
-        // Regras: janela de 15 dias a partir de hoje, no máximo 5 cards,
+        // Vitrine dos PR�XIMOS eventos (layout alternado / scrollytelling).
+        // Regras: janela de 15 dias a partir de hoje, no m�ximo 5 cards,
         // sem repetir o mesmo tipo de evento.
         public async Task<IActionResult> Index()
         {
+            // Quem administra algum departamento ve o botao de novo evento; quem
+            // nao administra nenhum ve a vitrine como visitante. A pergunta e feita
+            // uma vez e vai para o modelo, em vez de ser respondida pela tela.
+            var administrados = await _servicoDeDepartamentos
+                .DepartamentosAdministradosAsync(_userManager.GetUserId(User));
+
+            var temDepartamentoAdministrado = administrados.Count > 0;
+
             var hoje = DateTime.Today;
             var culture = new System.Globalization.CultureInfo("pt-BR");
 
-            // Janela de busca: hoje até hoje + 15 dias
+            // Janela de busca: hoje at� hoje + 15 dias
             var fimJanela = hoje.AddDays(JanelaDias);
 
             var eventos = await _context.Eventos.ToListAsync();
 
-            // Todas as ocorrências dentro da janela, ordenadas por data
+            // Todas as ocorr�ncias dentro da janela, ordenadas por data
             var ocorrencias = eventos
                 .SelectMany(ev => OcorrenciasNoPeriodo(ev, hoje, fimJanela)
                     .Select(data => new { Evento = ev, Data = data }))
                 .OrderBy(o => o.Data)
                 .ToList();
 
-            // Mantém apenas a PRIMEIRA ocorrência de cada tipo (sem repetir),
+            // Mant�m apenas a PRIMEIRA ocorr�ncia de cada tipo (sem repetir),
             // respeitando o limite de 5 cards.
             var selecionados = new List<ViewModels.EventoVitrineViewModel>();
             var titulosUsados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -107,9 +119,10 @@ namespace IBNB.Controllers
                 Tipos = selecionados,
                 Hoje = DateTime.Now,
                 NomeMes = hoje.ToString("MMMM 'de' yyyy", culture),
-                PodeCriarEvento = User.IsInRole(Papeis.AdmTI)
-                    || User.IsInRole(Papeis.GestorEventos)
-                    || User.IsInRole(Papeis.AdmDepartamento),
+                // O botao aparece para AdmTI e para quem administra algum
+                // departamento. Membro sem marca nao ve o botao e, se digitar a
+                // URL, a action recusa com a mensagem de "nao administra".
+                PodeCriarEvento = User.IsInRole(Papeis.AdmTI) || temDepartamentoAdministrado,
                 TemFeriado = temFeriado
             };
 
@@ -119,14 +132,14 @@ namespace IBNB.Controllers
         // Regras da vitrine
         private const int JanelaDias = 15;
         private const int MaxCards = 5;
-        // Resumo legível da recorrência de um evento
+        // Resumo leg�vel da recorr�ncia de um evento
         private static string ResumoRecorrencia(Evento ev)
         {
             var cultura = new System.Globalization.CultureInfo("pt-BR");
             var hora = ev.DataHora.ToString("HH:mm");
 
             if (!ev.IsRecorrente)
-                return $"Data única · {ev.DataHora.ToString("dd 'de' MMMM", cultura)} · {hora}";
+                return $"Data �nica � {ev.DataHora.ToString("dd 'de' MMMM", cultura)} � {hora}";
 
             var passo = ev.IntervaloRecorrencia <= 0 ? 1 : ev.IntervaloRecorrencia;
             var tipo = (ev.TipoRecorrencia ?? "Nunca").Trim();
@@ -135,25 +148,25 @@ namespace IBNB.Controllers
 
             return tipo switch
             {
-                "Diario" => passo == 1 ? $"Todos os dias, às {hora}" : $"A cada {passo} dias, às {hora}",
-                "SegundaSexta" => $"De segunda a sexta, às {hora}",
+                "Diario" => passo == 1 ? $"Todos os dias, �s {hora}" : $"A cada {passo} dias, �s {hora}",
+                "SegundaSexta" => $"De segunda a sexta, �s {hora}",
                 "Semanal" => passo == 1
-                    ? $"{Artigo(diaSemana)} {SemanaNome(diaSemana)}, às {hora}"
-                    : $"A cada {passo} semanas, {SemanaNome(diaSemana)}, às {hora}",
+                    ? $"{Artigo(diaSemana)} {SemanaNome(diaSemana)}, �s {hora}"
+                    : $"A cada {passo} semanas, {SemanaNome(diaSemana)}, �s {hora}",
                 "Mensal" => MontarMensal(ev, passo, hora),
-                "Anual" => $"Todo ano, dia {diaMes:00}/{ev.DataHora.Month:00}, às {hora}",
+                "Anual" => $"Todo ano, dia {diaMes:00}/{ev.DataHora.Month:00}, �s {hora}",
                 "Personalizado" => (ev.FrequenciaPersonalizada ?? "semana").ToLowerInvariant() switch
                 {
-                    "dia" => passo == 1 ? $"Todos os dias, às {hora}" : $"A cada {passo} dias, às {hora}",
-                    "mes" => passo == 1 ? $"Todo mês, dia {diaMes:00}, às {hora}" : $"A cada {passo} meses, às {hora}",
-                    "ano" => $"A cada {passo} ano(s), às {hora}",
-                    _ => passo == 1 ? $"{Artigo(diaSemana)} {SemanaNome(diaSemana)}, às {hora}" : $"A cada {passo} semanas, às {hora}"
+                    "dia" => passo == 1 ? $"Todos os dias, �s {hora}" : $"A cada {passo} dias, �s {hora}",
+                    "mes" => passo == 1 ? $"Todo m�s, dia {diaMes:00}, �s {hora}" : $"A cada {passo} meses, �s {hora}",
+                    "ano" => $"A cada {passo} ano(s), �s {hora}",
+                    _ => passo == 1 ? $"{Artigo(diaSemana)} {SemanaNome(diaSemana)}, �s {hora}" : $"A cada {passo} semanas, �s {hora}"
                 },
-                _ => $"Data única · {ev.DataHora.ToString("dd 'de' MMMM", cultura)} · {hora}"
+                _ => $"Data �nica � {ev.DataHora.ToString("dd 'de' MMMM", cultura)} � {hora}"
             };
         }
 
-        // "Todo 1º domingo do mês, às 19:00"
+        // "Todo 1� domingo do m�s, �s 19:00"
         private static string MontarMensal(Evento ev, int passo, string hora)
         {
             var cultura = new System.Globalization.CultureInfo("pt-BR");
@@ -164,41 +177,41 @@ namespace IBNB.Controllers
                 var indice = ev.IndiceSemana.Value;
                 var rotuloIndice = indice switch
                 {
-                    1 => "1º",
-                    2 => "2º",
-                    3 => "3º",
-                    4 => "4º",
-                    5 => "5º",
-                    _ => "último"
+                    1 => "1�",
+                    2 => "2�",
+                    3 => "3�",
+                    4 => "4�",
+                    5 => "5�",
+                    _ => "�ltimo"
                 };
                 var alvo = SemanaNomeEmPortugues(ev.DiaDaSemana.Value);
                 var cadencia = passo == 1 ? "Todo" : $"A cada {passo} meses,";
-                return $"{cadencia} {rotuloIndice} {alvo} do mês, às {hora}";
+                return $"{cadencia} {rotuloIndice} {alvo} do m�s, �s {hora}";
             }
 
             return passo == 1
-                ? $"Todo mês, dia {ev.DataHora.Day:00}, às {hora}"
-                : $"A cada {passo} meses, {nomeDia}, às {hora}";
+                ? $"Todo m�s, dia {ev.DataHora.Day:00}, �s {hora}"
+                : $"A cada {passo} meses, {nomeDia}, �s {hora}";
         }
 
-        // Converte o enum DayOfWeek (em inglês) para o nome em português
+        // Converte o enum DayOfWeek (em ingl�s) para o nome em portugu�s
         private static string SemanaNomeEmPortugues(DayOfWeek dia) => dia switch
         {
             DayOfWeek.Sunday => "domingo",
             DayOfWeek.Monday => "segunda-feira",
-            DayOfWeek.Tuesday => "terça-feira",
+            DayOfWeek.Tuesday => "ter�a-feira",
             DayOfWeek.Wednesday => "quarta-feira",
             DayOfWeek.Thursday => "quinta-feira",
             DayOfWeek.Friday => "sexta-feira",
-            DayOfWeek.Saturday => "sábado",
+            DayOfWeek.Saturday => "s�bado",
             _ => "domingo"
         };
 
-        // "Todo domingo" / "Toda quarta-feira" - concordância correta
+        // "Todo domingo" / "Toda quarta-feira" - concord�ncia correta
         private static string Artigo(string dia)
         {
             var d = (dia ?? string.Empty).Trim().ToLowerInvariant();
-            return d.StartsWith("sáb") || d.StartsWith("sab") || d.StartsWith("seg")
+            return d.StartsWith("s�b") || d.StartsWith("sab") || d.StartsWith("seg")
                 || d.StartsWith("ter") || d.StartsWith("qua") || d.StartsWith("sex")
                 ? "Toda"
                 : "Todo";
@@ -211,11 +224,11 @@ namespace IBNB.Controllers
             {
                 "domingo" => "domingo",
                 "segunda-feira" or "segunda" => "segunda-feira",
-                "terça-feira" or "terça" or "terca" => "terça-feira",
+                "ter�a-feira" or "ter�a" or "terca" => "ter�a-feira",
                 "quarta-feira" or "quarta" => "quarta-feira",
                 "quinta-feira" or "quinta" => "quinta-feira",
                 "sexta-feira" or "sexta" => "sexta-feira",
-                "sábado" or "sabado" => "sábado",
+                "s�bado" or "sabado" => "s�bado",
                 _ => d
             };
         }
@@ -224,19 +237,26 @@ namespace IBNB.Controllers
         // GET: Eventos/Create
         public async Task<IActionResult> Create()
         {
-            var departamentos = await _context.Departamentos
-                .Where(d => d.Ativo)
-                .OrderBy(d => d.Nome)
-                .ToListAsync();
+            // A tela lista e escolhe somente os departamentos que a pessoa
+            // administra (AdmTI: todos): a lista da tela sai do mesmo lugar que a
+            // autorizacao, senao o formulario ofereceria departamento que o POST
+            // recusaria.
+            var departamentos = await DepartamentosQuePodeGerenciarAsync();
 
             var model = new EventoViewModel();
             var podeEscolher = PodeEscolherDepartamento();
 
-            if (!podeEscolher)
+            if (departamentos.Count == 0)
             {
-                var usuario = await _userManager.GetUserAsync(User);
-                model.Departamento = departamentos
-                    .FirstOrDefault(d => d.Id == usuario?.DepartamentoId)?.Nome ?? string.Empty;
+                // Membro sem a marca "Administra" em lugar nenhum: a policy o deixou
+                // entrar, mas nao ha departamento em que ele possa cadastrar. A
+                // mensagem sobe para a tela, no resumo de validacao.
+                ModelState.AddModelError(string.Empty,
+                    "Voce nao administra nenhum departamento, entao nao pode cadastrar eventos.");
+            }
+            else if (!podeEscolher)
+            {
+                model.Departamento = departamentos.Count == 1 ? departamentos[0].Nome : string.Empty;
             }
 
             ViewBag.Departamentos = departamentos;
@@ -250,31 +270,36 @@ namespace IBNB.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(EventoViewModel model)
         {
-            var departamentos = await _context.Departamentos
-                .Where(d => d.Ativo)
-                .OrderBy(d => d.Nome)
-                .ToListAsync();
+            var departamentosPermitidos = await DepartamentosQuePodeGerenciarAsync();
 
             var podeEscolher = PodeEscolherDepartamento();
 
             if (podeEscolher)
             {
                 if (string.IsNullOrWhiteSpace(model.Departamento)
-                    || !departamentos.Any(d => d.Nome == model.Departamento))
+                    || !departamentosPermitidos.Any(d => d.Nome == model.Departamento))
                 {
-                    ModelState.AddModelError(nameof(model.Departamento), "Selecione um departamento válido.");
+                    ModelState.AddModelError(nameof(model.Departamento), "Selecione um departamento v�lido.");
                 }
             }
             else
             {
-                var usuario = await _userManager.GetUserAsync(User);
-                var departamento = departamentos
-                    .FirstOrDefault(d => d.Id == usuario?.DepartamentoId);
+                // A decisao nao vem mais do DepartamentoId do usuario: vem do
+                // vinculo com EhAdministrador = true (ServicoDeDepartamentos).
+                var departamento = departamentosPermitidos.FirstOrDefault();
 
                 if (departamento is null)
                 {
                     ModelState.AddModelError(nameof(model.Departamento),
-                        "Seu usuário não está vinculado a um departamento.");
+                        "Voce nao administra nenhum departamento, entao nao pode cadastrar eventos.");
+                }
+                else if (departamentosPermitidos.Count > 1
+                    && !departamentosPermitidos.Any(d => d.Nome == model.Departamento))
+                {
+                    // Administra mais de um: precisa dizer qual. O campo so aceita
+                    // um departamento que ele de fato administra.
+                    ModelState.AddModelError(nameof(model.Departamento),
+                        "Selecione um dos departamentos que voc� administra.");
                 }
                 else
                 {
@@ -284,6 +309,16 @@ namespace IBNB.Controllers
 
             if (ModelState.IsValid)
             {
+                // Coerencia da recorrencia: o formulario envia IsRecorrente pelo
+                // input oculto e o tipo pelo select. Nenhum dos dois entra no banco
+                // de forma isolada - se nao ha recorrencia, os campos de
+                // personalizacao ficam nulos para nao gravar estado invalido.
+                var tipoRecorrenciaInformado = string.IsNullOrWhiteSpace(model.TipoRecorrencia)
+                    ? "Nunca"
+                    : model.TipoRecorrencia.Trim();
+
+                var ehRecorrente = model.IsRecorrente && tipoRecorrenciaInformado != "Nunca";
+
                 var evento = new Evento
                 {
                     Titulo = model.Titulo,
@@ -291,12 +326,14 @@ namespace IBNB.Controllers
                     DataHora = model.DataHora,
                     Local = model.Local,
                     Departamento = model.Departamento,
-                    IsRecorrente = model.IsRecorrente,
-                    TipoRecorrencia = model.IsRecorrente ? (model.TipoRecorrencia ?? "Nunca") : "Nunca",
-                    FrequenciaPersonalizada = model.FrequenciaPersonalizada,
-                    IntervaloRecorrencia = model.IntervaloRecorrencia <= 0 ? 1 : model.IntervaloRecorrencia,
-                    IndiceSemana = model.IndiceSemana,
-                    DiaDaSemana = model.DiaDaSemana
+                    IsRecorrente = ehRecorrente,
+                    TipoRecorrencia = ehRecorrente ? tipoRecorrenciaInformado : "Nunca",
+                    FrequenciaPersonalizada = ehRecorrente ? model.FrequenciaPersonalizada : null,
+                    IntervaloRecorrencia = ehRecorrente && model.IntervaloRecorrencia > 0
+                        ? model.IntervaloRecorrencia
+                        : 1,
+                    IndiceSemana = ehRecorrente ? model.IndiceSemana : null,
+                    DiaDaSemana = ehRecorrente ? model.DiaDaSemana : null
                 };
 
                 _context.Add(evento);
@@ -304,22 +341,45 @@ namespace IBNB.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            ViewBag.Departamentos = departamentos;
+            ViewBag.Departamentos = departamentosPermitidos;
             ViewBag.PodeEscolherDepartamento = podeEscolher;
             return View(model);
         }
 
         private bool PodeEscolherDepartamento()
-            => User.IsInRole(Papeis.AdmTI) || User.IsInRole(Papeis.GestorEventos);
+            => ServicoDeDepartamentos.GerenciaTodosOsDepartamentos(User);
 
-        // GET: Eventos/Calendario (CalendÃ¡rio pÃºblico - sem login)
+        // Departamentos ativos que o usuario logado pode usar ao cadastrar evento.
+        //
+        //   AdmTI: todos os ativos.
+        //   Qualquer outro papel: so os que administra (VinculoDepartamento.EhAdministrador).
+        //   Ser membro, sozinho, nao entra aqui: pertencer nao da poder.
+        //
+        // A regra nao fica duplicada no controller: se a classe do vinculo mudar,
+        // este metodo continua sendo o unico ponto que o formulario de evento usa.
+        private async Task<List<Departamento>> DepartamentosQuePodeGerenciarAsync()
+        {
+            var ativos = await _context.Departamentos
+                .Where(d => d.Ativo)
+                .OrderBy(d => d.Nome)
+                .ToListAsync();
+
+            if (PodeEscolherDepartamento())
+            {
+                return ativos;
+            }
+
+            var usuarioId = _userManager.GetUserId(User);
+            var administrados = await _servicoDeDepartamentos.DepartamentosAdministradosAsync(usuarioId);
+
+            return ativos.Where(d => administrados.Contains(d.Id)).ToList();
+        }
+
+        // GET: Eventos/Calendario (Calendário público - sem login)
         public async Task<IActionResult> Calendario(int? mes, int? ano)
         {
             var hoje = DateTime.Today;
-            var usuarioLogado = User.IsInRole(Papeis.Membro)
-                || User.IsInRole(Papeis.AdmDepartamento)
-                || User.IsInRole(Papeis.GestorEventos)
-                || User.IsInRole(Papeis.AdmTI);
+            var usuarioLogado = User.Identity?.IsAuthenticated == true;
 
             var mesAtual = mes is >= 1 and <= 12 ? mes.Value : hoje.Month;
             var anoAtual = ano is >= 2000 and <= 2100 ? ano.Value : hoje.Year;
@@ -327,7 +387,7 @@ namespace IBNB.Controllers
             var primeiroDia = new DateTime(anoAtual, mesAtual, 1);
             var ultimoDia = primeiroDia.AddMonths(1).AddDays(-1);
 
-            // Grade do mÃªs: do dia 1 ao Ãºltimo dia do mÃªs (somente o mÃªs exibido)
+            // Grade do mês: do dia 1 ao último dia do mês (somente o mês exibido)
             var inicioGrade = primeiroDia;
             var fimGrade = ultimoDia;
 
@@ -350,7 +410,7 @@ namespace IBNB.Controllers
                 }
             }
 
-            // 2. Eventos do mÃªs (inclui as agendas recorrentes: EBD, cultos e ceia)
+            // 2. Eventos do mês (inclui as agendas recorrentes: EBD, cultos e ceia)
             var eventos = await _context.Eventos.ToListAsync();
             var itensEventos = new List<CalendarioItemViewModel>();
             foreach (var ev in eventos)
@@ -361,7 +421,7 @@ namespace IBNB.Controllers
                     var ehCeia = tipo is "Ceia" or "Virada";
                     itensEventos.Add(new CalendarioItemViewModel
                     {
-                        // No dia 31/12 o tÃtulo Ã© normalizado para "Culto da Virada + Ceia do Senhor"
+                        // No dia 31/12 o t�tulo é normalizado para "Culto da Virada + Ceia do Senhor"
                         Titulo = tipo == "Virada" ? "Culto da Virada + Ceia do Senhor" : ev.Titulo,
                         Data = data,
                         Categoria = "Evento",
@@ -373,7 +433,7 @@ namespace IBNB.Controllers
                 }
             }
 
-            // Remove o culto noturno comum quando no mesmo dia hÃ¡ o Culto de Ceia
+            // Remove o culto noturno comum quando no mesmo dia há o Culto de Ceia
             var diasComCeia = itensEventos
                 .Where(i => i.Destaque)
                 .Select(i => i.Data.Date)
@@ -385,7 +445,7 @@ namespace IBNB.Controllers
                             || !(diasComCeia.Contains(i.Data.Date) && EhCultoNoturnoDeDomingo(i)))
                 .ToList();
 
-            // 3. Aniversariantes (somente para usuÃ¡rios autenticados)
+            // 3. Aniversariantes (somente para usuários autenticados)
             var itensAniversario = new List<CalendarioItemViewModel>();
             if (usuarioLogado)
             {
@@ -399,7 +459,7 @@ namespace IBNB.Controllers
                     {
                         Titulo = aniv.Nome,
                         Data = new DateTime(anoAtual, aniv.DataNascimento.Month, aniv.DataNascimento.Day),
-                        Categoria = "AniversÃ¡rio",
+                        Categoria = "Aniversário",
                         Local = "-"
                     });
                 }
@@ -425,7 +485,7 @@ namespace IBNB.Controllers
                 });
             }
 
-            // PrÃ³ximo evento da igreja a partir de hoje
+            // Próximo evento da igreja a partir de hoje
             var buscaProximoAte = hoje.AddMonths(6);
             var proximoEvento = eventos
                 .SelectMany(ev => OcorrenciasNoPeriodo(ev, hoje, buscaProximoAte)
@@ -463,7 +523,7 @@ namespace IBNB.Controllers
             return View(vm);
         }
 
-        // Classifica a ocorrÃªncia: "Ceia", "EBD", "CultoNoturno" ou "Evento"
+        // Classifica a ocorrência: "Ceia", "EBD", "CultoNoturno" ou "Evento"
         private static string TipoOcorrencia(Evento ev, DateTime data)
         {
             var titulo = (ev.Titulo ?? string.Empty).ToLowerInvariant();
@@ -475,7 +535,7 @@ namespace IBNB.Controllers
             if ((data.Month == 12 && data.Day == 31) || titulo.Contains("virada") || titulo.Contains("ano novo"))
                 return "Virada";
 
-            if (titulo.Contains("ebd") || titulo.Contains("escola bÃ­blica") || titulo.Contains("escola biblica"))
+            if (titulo.Contains("ebd") || titulo.Contains("escola bíblica") || titulo.Contains("escola biblica"))
                 return "EBD";
 
             if (data.DayOfWeek == DayOfWeek.Sunday && data.Hour >= 18)
@@ -484,13 +544,13 @@ namespace IBNB.Controllers
             return "Evento";
         }
 
-        // O culto noturno de domingo pode ser substituÃ­do pelo Culto de Ceia no 1Âº domingo
+        // O culto noturno de domingo pode ser substituído pelo Culto de Ceia no 1º domingo
         private static bool EhCultoNoturnoDeDomingo(CalendarioItemViewModel item)
             => item.Subtipo == "CultoNoturno";
 
-        // Calcula as datas de ocorrÃªncia de um evento dentro de um perÃ­odo,
-        // considerando recorrÃªncia semanal, mensal (com Ã­ndice da semana), anual,
-        // dias Ãºteis e frequÃªncia personalizada.
+        // Calcula as datas de ocorrência de um evento dentro de um período,
+        // considerando recorrência semanal, mensal (com índice da semana), anual,
+        // dias úteis e frequência personalizada.
         private static IEnumerable<DateTime> OcorrenciasNoPeriodo(Evento ev, DateTime inicio, DateTime fim)
         {
             var baseData = ev.DataHora;
@@ -525,7 +585,7 @@ namespace IBNB.Controllers
                         data = data.AddDays(7 * passo);
                         break;
                     case "Mensal":
-                        // Ex.: IndiceSemana = 1 => primeira semana do mÃªs (1Âº domingo, 1Âª quarta...)
+                        // Ex.: IndiceSemana = 1 => primeira semana do mês (1º domingo, 1ª quarta...)
                         if (ev.IndiceSemana.HasValue && ev.DiaDaSemana.HasValue)
                         {
                             var alvo = (DayOfWeek)ev.DiaDaSemana.Value;
@@ -555,7 +615,7 @@ namespace IBNB.Controllers
             }
         }
 
-        // Retorna o enÃ©simo dia da semana do mÃªs (1 = primeiro)
+        // Retorna o enésimo dia da semana do mês (1 = primeiro)
         private static DateTime EnesimoDiaDaSemana(int ano, int mes, DayOfWeek diaSemana, int indice)
         {
             var n = indice <= 0 ? 1 : indice;
@@ -563,7 +623,7 @@ namespace IBNB.Controllers
             var offset = ((int)diaSemana - (int)primeiro.DayOfWeek + 7) % 7;
             var data = primeiro.AddDays(offset + 7 * (n - 1));
 
-            // Se estourar o mÃªs, usa a Ãºltima ocorrÃªncia
+            // Se estourar o mês, usa a última ocorrência
             if (data.Month != mes)
                 data = data.AddDays(-7);
 

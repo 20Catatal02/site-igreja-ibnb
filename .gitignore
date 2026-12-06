@@ -17,3 +17,12 @@
 ## Build output (nunca versionar)
 bin/
 obj/
+
+# Material de auditoria de seguranca: achados, provas e evidencias.
+# Fica fora do versionamento porque o repositorio e publico e o conteudo
+# descreve como explorar cada vulnerabilidade encontrada.
+auditoria-seguranca/
+
+# Scripts de prova de agentes: contem dado de conta descartavel e nao fazem
+# parte do produto.
+Comandos/provas-*.ps1

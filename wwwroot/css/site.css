@@ -626,3 +626,73 @@ html {
         animation: none;
     }
 }
+
+/* Botao de mostrar/ocultar senha: so icone, sobre o campo.
+   Sem borda e sem fundo para nao virar um segundo controle visivel; o usuario
+   descobre o olho pelo desenho, nao por um botao escrito. O padding-right no
+   input reserva o espaco do icone para o texto nunca passar por baixo. */
+.campo-com-olho {
+    position: relative;
+}
+
+.campo-com-olho .form-control {
+    padding-right: 2.75rem !important;
+}
+
+.olho-senha {
+    position: absolute;
+    top: 50%;
+    right: 0.25rem;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 0.375rem;
+    color: #8b959f;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.olho-senha:hover {
+    color: #e0e0e0;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.olho-senha:focus-visible {
+    outline: 2px solid #4da3ff;
+    outline-offset: 1px;
+}
+
+.olho-senha-icone {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: currentColor;
+}
+
+/* Convencao de campo de senha:
+     senha OCULTA (aria-pressed=false) -> olho CEGO (riscado), porque o olho
+       nao enxerga o conteudo;
+     senha VISIVEL (aria-pressed=true) -> olho ABERTO.
+   Sao dois desenhos completos, e nao um desenho com um traco por cima. */
+.olho-senha .olho-senha-aberto {
+    display: none;
+}
+
+.olho-senha[aria-pressed="true"] .olho-senha-cego {
+    display: none;
+}
+
+.olho-senha[aria-pressed="true"] .olho-senha-aberto {
+    display: block;
+}
+
+/* Quando a senha esta a mostra, o controle assume o azul do projeto para dizer
+   que ha algo revelado na tela. */
+.olho-senha[aria-pressed="true"] {
+    color: #4da3ff;
+}

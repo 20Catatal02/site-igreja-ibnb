@@ -63,8 +63,8 @@ namespace IBNB.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("text");
 
-                    b.Property<int?>("DepartamentoId")
-                        .HasColumnType("integer");
+                    b.Property<DateOnly?>("DataNascimento")
+                        .HasColumnType("date");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -78,6 +78,10 @@ namespace IBNB.Migrations
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NomeCompleto")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
@@ -108,8 +112,6 @@ namespace IBNB.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DepartamentoId");
-
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -135,6 +137,11 @@ namespace IBNB.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("Exclusivo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Nome")
                         .IsRequired()
@@ -296,6 +303,27 @@ namespace IBNB.Migrations
                     b.ToTable("VersiculosDoDia");
                 });
 
+            modelBuilder.Entity("IBNB.Models.VinculoDepartamento", b =>
+                {
+                    b.Property<string>("UsuarioId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("DepartamentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("EhAdministrador")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UsuarioId", "DepartamentoId");
+
+                    b.HasIndex("DepartamentoId")
+                        .HasDatabaseName("IX_VinculosDepartamento_Administradores")
+                        .HasFilter("\"EhAdministrador\"");
+
+                    b.ToTable("VinculosDepartamento");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -432,16 +460,6 @@ namespace IBNB.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("IBNB.Models.ApplicationUser", b =>
-                {
-                    b.HasOne("IBNB.Models.Departamento", "Departamento")
-                        .WithMany("Usuarios")
-                        .HasForeignKey("DepartamentoId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Departamento");
-                });
-
             modelBuilder.Entity("IBNB.Models.Imagem", b =>
                 {
                     b.HasOne("IBNB.Models.Evento", "Evento")
@@ -462,6 +480,25 @@ namespace IBNB.Migrations
                         .IsRequired();
 
                     b.Navigation("Versiculo");
+                });
+
+            modelBuilder.Entity("IBNB.Models.VinculoDepartamento", b =>
+                {
+                    b.HasOne("IBNB.Models.Departamento", "Departamento")
+                        .WithMany("Vinculos")
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IBNB.Models.ApplicationUser", "Usuario")
+                        .WithMany("Departamentos")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Departamento");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -515,9 +552,14 @@ namespace IBNB.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("IBNB.Models.ApplicationUser", b =>
+                {
+                    b.Navigation("Departamentos");
+                });
+
             modelBuilder.Entity("IBNB.Models.Departamento", b =>
                 {
-                    b.Navigation("Usuarios");
+                    b.Navigation("Vinculos");
                 });
 
             modelBuilder.Entity("IBNB.Models.Evento", b =>

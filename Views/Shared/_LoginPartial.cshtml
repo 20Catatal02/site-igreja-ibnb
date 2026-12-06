@@ -5,13 +5,57 @@
 
 @if (SignInManager.IsSignedIn(User))
 {
+    // Saudacao pelo NOME, nao pelo e-mail. Este partial aparece em toda pagina,
+    // entao a escolha aqui e nao abrir consulta nova a cada render:
+    //   1. Nome completo vem da conta de quem esta logado, via
+    //      UserManager.GetUserAsync (o Identity ja tem essa instancia carregada
+    //      na requisicao). Primeira palavra = saudacao.
+    //   2. Sem nome completo (contas antigas): parte antes do @ do e-mail.
+    //   3. Sem e-mail: so "Olá!".
+    var usuarioAtual = await UserManager.GetUserAsync(User);
+    var nomeCompleto = usuarioAtual?.NomeCompleto;
+
+    var emailDoUsuario = usuarioAtual?.Email
+        ?? User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+        ?? User.Identity?.Name;
+
+    string saudacao;
+
+    if (!string.IsNullOrWhiteSpace(nomeCompleto))
+    {
+        var primeiraPalavra = nomeCompleto
+            .Trim()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault();
+
+        saudacao = string.IsNullOrWhiteSpace(primeiraPalavra) ? "Olá!" : $"Olá, {primeiraPalavra}!";
+    }
+    else if (!string.IsNullOrWhiteSpace(emailDoUsuario) && emailDoUsuario.Contains('@'))
+    {
+        saudacao = $"Olá, {emailDoUsuario.Split('@')[0]}!";
+    }
+    else
+    {
+        saudacao = "Olá!";
+    }
+
     <li class="nav-item">
-        <span class="nav-link">Olá, @User.Identity?.Name!</span>
+        <span class="nav-link">@saudacao</span>
     </li>
     @if (User.IsInRole(Papeis.AdmTI))
     {
         <li class="nav-item">
             <a class="nav-link" asp-controller="Admin" asp-action="Index">Admin</a>
+        </li>
+    }
+    @if (User.IsInRole(Papeis.AdmTI) || User.IsInRole(Papeis.Membro))
+    {
+        @* A tela de departamentos e onde cada pessoa ve os departamentos em que tem
+           a marca "Administra" (o AdmTI ve todos). O link aparece para Membro
+           porque esse e o unico lugar em que ele exerce o poder de departamento;
+           quem nao administra nenhum abre a tela e le a mensagem explicando. *@
+        <li class="nav-item">
+            <a class="nav-link" asp-controller="Departamentos" asp-action="Index">Meus departamentos</a>
         </li>
     }
     <li class="nav-item">

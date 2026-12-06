@@ -60,10 +60,9 @@ namespace IBNB.Services
                         string.Join("; ", criado.Errors.Select(e => e.Description)));
                     return;
                 }
-            }
 
-            if (!await _userManager.IsInRoleAsync(admin, Papeis.AdmTI))
-            {
+                // O papel AdmTI e concedido SOMENTE no momento da criacao.
+                // Re-conceder em todo boot tornava inutil revogar o papel pelo /Admin.
                 await _userManager.AddToRoleAsync(admin, Papeis.AdmTI);
             }
         }

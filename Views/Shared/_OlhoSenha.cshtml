@@ -1,0 +1,42 @@
+@*
+    Botão de mostrar/ocultar senha.
+
+    Só ícone, dentro do próprio campo, sem texto e sem borda de botão: o peso
+    visual precisa ser menor que o do input para não competir com ele.
+
+    Regra do desenho (convenção de campo de senha):
+      - senha OCULTA  -> olho riscado (o olho "não enxerga" o conteúdo)
+      - senha VISÍVEL -> olho aberto (o olho enxerga o conteúdo)
+
+    Os dois ícones são desenhados separados e completos; o CSS mostra um ou
+    outro pelo aria-pressed. Nenhum dos dois é o outro com um traço por cima.
+
+    Uso:
+      <input ... type="password" id="Input_Password" />
+      <partial name="_OlhoSenha" model="@("Input_Password")" />
+*@
+@model string
+
+@{
+    var alvo = Model;
+}
+
+<button type="button"
+        class="olho-senha"
+        data-olho-senha
+        data-olho-alvo="@alvo"
+        aria-controls="@alvo"
+        aria-label="Mostrar senha"
+        aria-pressed="false"
+        tabindex="0">
+    @* Visível quando a senha está oculta: olho cortado por uma diagonal. *@
+    <svg class="olho-senha-icone olho-senha-cego" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M22.6 11.2C21.2 9.3 17.2 5 12 5S2.8 9.3 1.4 11.2a1.4 1.4 0 0 0 0 1.6C2.8 14.7 6.8 19 12 19s9.2-4.3 10.6-6.2a1.4 1.4 0 0 0 0-1.6ZM12 17c-3.9 0-7.2-3-8.7-5 1.5-2 4.8-5 8.7-5s7.2 3 8.7 5c-1.5 2-4.8 5-8.7 5Zm0-8.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z" />
+        <path d="M3.05 3.05a1 1 0 0 1 1.42 0l16.5 16.5a1 1 0 0 1-1.42 1.42L3.05 4.47a1 1 0 0 1 0-1.42Z" />
+    </svg>
+
+    @* Visível quando a senha está à mostra: olho inteiro, sem corte. *@
+    <svg class="olho-senha-icone olho-senha-aberto" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M22.6 11.2C21.2 9.3 17.2 5 12 5S2.8 9.3 1.4 11.2a1.4 1.4 0 0 0 0 1.6C2.8 14.7 6.8 19 12 19s9.2-4.3 10.6-6.2a1.4 1.4 0 0 0 0-1.6ZM12 17c-3.9 0-7.2-3-8.7-5 1.5-2 4.8-5 8.7-5s7.2 3 8.7 5c-1.5 2-4.8 5-8.7 5Zm0-8.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z" />
+    </svg>
+</button>

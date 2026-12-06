@@ -1,0 +1,17 @@
+@page
+@model RegisterConfirmationModel
+@{
+    ViewData["Title"] = "Conta criada";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+        <h2 class="text-center mb-4">@ViewData["Title"]</h2>
+
+        <p class="text-center">Sua conta foi criada e você já está conectado.</p>
+
+        <p class="text-center">
+            <a asp-controller="Home" asp-action="Index" asp-area="">Ir para a página inicial</a>
+        </p>
+    </div>
+</div>
